@@ -3,6 +3,7 @@ package com.slide1.Controller;
 import java.io.IOException;
 import java.util.List;
 
+import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -13,73 +14,65 @@ import com.slide1.Services.UserService;
 
 @WebServlet("/users")
 public class UserController extends HttpServlet {
-    // This servlet can be expanded to handle HTTP requests for user operations
+
     private UserService userService = new UserService();
-    
+
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // Handle GET requests to retrieve user information
-        // Implementation for retrieving user information goes here
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, ServletException {
+        // Load all users for the table
         List<User> users = userService.getAllUsers();
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.setContentType("text/plain charset=UTF-8");
-        response.getWriter().write("Users:\n");
-        for (User user : users) {
-            response.getWriter().write("ID: " + user.getId() + ", Full Name: " + user.getFullName() + ", Email: " + user.getEmail() + ", Admin: " + user.isAdmin() + "\n");
+        request.setAttribute("users", users);
+
+        // If an editId parameter is present, load that user to pre-fill the form
+        String editId = request.getParameter("editId");
+        if (editId != null && !editId.trim().isEmpty()) {
+            User editUser = userService.findUserById(editId);
+            if (editUser != null) {
+                request.setAttribute("editUser", editUser);
+            }
         }
-        response.getWriter().flush();
+
+        request.getRequestDispatcher("/WEB-INF/views/users.jsp").forward(request, response);
     }
+
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) {
-        // Handle POST requests to create a new user
-        // Implementation for creating a new user goes here
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        request.setCharacterEncoding("UTF-8");
+        String action = request.getParameter("action");
         String id = request.getParameter("id");
         String password = request.getParameter("password");
         String fullName = request.getParameter("fullName");
         String email = request.getParameter("email");
-        boolean admin = Boolean.parseBoolean(request.getParameter("admin"));
-        User user = new User();
-        user.setId(id);
-        user.setPassword(password);
-        user.setFullName(fullName);
-        user.setEmail(email);
-        user.setAdmin(admin);
-        userService.createUser(user);
-        response.setStatus(HttpServletResponse.SC_CREATED);
-    }
-    @Override
-    protected void doPut(HttpServletRequest request, HttpServletResponse response) {
-        // Handle PUT requests to update existing user information
-        // Implementation for updating user information goes here
-        String id = request.getParameter("id");
-        User user = userService.findUserById(id);
-        if (user != null) {
-            String password = request.getParameter("password");
-            String fullName = request.getParameter("fullName");
-            String email = request.getParameter("email");
-            boolean admin = Boolean.parseBoolean(request.getParameter("admin"));
+        boolean admin = "admin".equals(request.getParameter("role"));
+
+        if ("create".equals(action)) {
+            User user = new User();
+            user.setId(id);
             user.setPassword(password);
             user.setFullName(fullName);
             user.setEmail(email);
             user.setAdmin(admin);
-            userService.updateUser(user);
-            response.setStatus(HttpServletResponse.SC_OK);
-        } else {
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-        }
-    }
-    @Override
-    protected void doDelete(HttpServletRequest request, HttpServletResponse response) {
-        // Handle DELETE requests to remove a user
-        // Implementation for deleting a user goes here
-        String id = request.getParameter("id");
-        User user = userService.findUserById(id);
-        if (user != null) {
-            userService.deleteUser(user);
-            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-        } else {
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND); 
-        }
-    }
+            userService.createUser(user);
 
+        } else if ("update".equals(action)) {
+            User user = userService.findUserById(id);
+            if (user != null) {
+                user.setPassword(password);
+                user.setFullName(fullName);
+                user.setEmail(email);
+                user.setAdmin(admin);
+                userService.updateUser(user);
+            }
+
+        } else if ("delete".equals(action)) {
+            User user = userService.findUserById(id);
+            if (user != null) {
+                userService.deleteUser(user);
+            }
+        }
+
+        response.sendRedirect(request.getContextPath() + "/users");
+    }
 }
